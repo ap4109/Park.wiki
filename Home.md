@@ -1,66 +1,69 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, ScrollView } from 'react-native';
 import { Canvas } from 'react-native-canvas';
 
-const CANVAS_WIDTH = 500;
-const CANVAS_HEIGHT = 500;
-const IMAGE_WIDTH = 100;
-const IMAGE_HEIGHT = 100;
-const NUM_IMAGES = 10;
-const SCROLLBAR_WIDTH = 10;
+const ITEM_WIDTH = 100;
+const ITEM_HEIGHT = 100;
+const ITEM_MARGIN = 10;
+const LIST_PADDING = 20;
 
-const CanvasWithScrollableImages = () => {
+const CanvasScrollList = () => {
   const canvasRef = useRef(null);
-  const imagesRef = useRef([]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    const images = imagesRef.current;
-
-    // Draw the images
-    for (let i = 0; i < NUM_IMAGES; i++) {
-      const image = new Image();
-      image.src = `https://source.unsplash.com/random/${IMAGE_WIDTH}x${IMAGE_HEIGHT}`;
-      images.push(image);
-      image.onload = () => {
-        ctx.drawImage(image, 0, i * IMAGE_HEIGHT, IMAGE_WIDTH, IMAGE_HEIGHT);
-      };
-    }
-  }, []);
+  const scrollViewRef = useRef(null);
+  const [scrollPosition, setScrollPosition] = useState(0);
 
   const handleTouchMove = (e) => {
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
+    const scrollView = scrollViewRef.current;
+    const { clientX, clientY } = e.nativeEvent;
 
-    // Get the current scroll position
-    const { scrollTop } = e.nativeEvent;
+    // Calculate the new scroll position
+    const newPosition = scrollPosition + scrollView.width / 2 - clientX;
 
-    // Clear the canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Update the scroll position
+    setScrollPosition(newPosition);
+  };
 
-    // Draw the images at the correct positions
-    imagesRef.current.forEach((image, i) => {
-      const y = i * IMAGE_HEIGHT - scrollTop;
-      if (y > -IMAGE_HEIGHT && y < CANVAS_HEIGHT) {
-        ctx.drawImage(image, 0, y, IMAGE_WIDTH, IMAGE_HEIGHT);
-      }
-    });
+  const renderListItems = (ctx) => {
+    const itemCount = 10;
+    let x = LIST_PADDING;
 
-    // Draw the scrollbar
-    const scrollbarHeight = CANVAS_HEIGHT * CANVAS_HEIGHT / (NUM_IMAGES * IMAGE_HEIGHT);
-    const scrollbarTop = scrollTop * (CANVAS_HEIGHT - scrollbarHeight) / (NUM_IMAGES * IMAGE_HEIGHT - CANVAS_HEIGHT);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-    ctx.fillRect(CANVAS_WIDTH - SCROLLBAR_WIDTH, scrollbarTop, SCROLLBAR_WIDTH, scrollbarHeight);
+    for (let i = 0; i < itemCount; i++) {
+      // Calculate the position of the item based on the scroll position
+      const itemX = x - scrollPosition;
+
+      // Draw the item
+      ctx.fillStyle = '#ccc';
+      ctx.fillRect(itemX, LIST_PADDING, ITEM_WIDTH, ITEM_HEIGHT);
+
+      // Update the x position for the next item
+      x += ITEM_WIDTH + ITEM_MARGIN;
+    }
   };
 
   return (
-    <ScrollView style={{ flex: 1 }}>
-      <View style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}>
-        <Canvas ref={canvasRef} width={CANVAS_WIDTH} height={NUM_IMAGES * IMAGE_HEIGHT} onTouchMove={handleTouchMove} />
-      </View>
-    </ScrollView>
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        ref={scrollViewRef}
+        horizontal={true}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: LIST_PADDING }}
+      >
+        <Canvas
+          ref={canvasRef}
+          width={ITEM_WIDTH * 10 + ITEM_MARGIN * 9 + LIST_PADDING * 2}
+          height={ITEM_HEIGHT + LIST_PADDING * 2}
+          onTouchMove={handleTouchMove}
+          onDraw={renderListItems}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            transform: [{ translateX: scrollPosition }],
+          }}
+        />
+      </ScrollView>
+    </View>
   );
 };
 
-export default CanvasWithScrollableImages;
+export default CanvasScrollList;
