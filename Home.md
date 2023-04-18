@@ -1,51 +1,64 @@
- import React, { useRef, useEffect } from 'react';
-import { StyleSheet, View, Image } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { ScrollView } from 'react-native';
 import { Canvas } from 'react-native-canvas';
 
-interface ImageData {
-  id: number;
-  src: number;
-  x: number;
-  y: number;
-}
+const IMAGE_WIDTH = 200;
+const IMAGE_HEIGHT = 200;
 
-const images: ImageData[] = [
-  { id: 1, src: require('./assets/image1.jpg'), x: 50, y: 50 },
-  { id: 2, src: require('./assets/image2.jpg'), x: 100, y: 100 },
-  { id: 3, src: require('./assets/image3.jpg'), x: 150, y: 150 },
-  // add more images as required
-];
+const CanvasWithServerImages = () => {
+  const [images, setImages] = useState([]);
+  const canvasRef = useRef(null);
 
-const ImageList: React.FC = () => {
-  const canvasRef = useRef<Canvas>(null);
+  useEffect(() => {
+    fetch('https://your-api-endpoint.com/images')
+      .then(response => response.json())
+      .then(data => {
+        setImages(data);
+      })
+      .catch(error => console.error(error));
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const context = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d');
 
-    images.forEach((item) => {
-      const img = new Image();
-      img.src = item.src;
-      img.onload = () => {
-        context.drawImage(img, item.x, item.y);
+    const renderImages = async () => {
+      for (let i = 0; i < images.length; i++) {
+        const img = new Image();
+        img.src = images[i].src;
+        await img.decode();
+        ctx.drawImage(img, images[i].x, images[i].y, IMAGE_WIDTH, IMAGE_HEIGHT);
+      }
+    };
+
+    renderImages();
+  }, [images]);
+
+  const handleScroll = (event) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+
+    // Clear the canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Calculate the new y-coordinates for the images
+    const deltaY = event.nativeEvent.contentOffset.y;
+    const newImages = images.map((image) => {
+      return {
+        ...image,
+        y: image.y - deltaY,
       };
     });
-  }, []);
+
+    // Set the new images state
+    setImages(newImages);
+  };
 
   return (
-    <View style={styles.container}>
-      <Canvas ref={canvasRef} style={styles.canvas} />
-    </View>
+    <ScrollView onScroll={handleScroll}>
+      <Canvas ref={canvasRef} style={{ flex: 1 }} />
+    </ScrollView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  canvas: {
-    flex: 1,
-  },
-});
-
-export default ImageList;
+export default CanvasWithServerImages;
